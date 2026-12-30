@@ -114,10 +114,12 @@ class e107_qotd_manager
 
 		// Check if upgrading from legacy v2.5 schema (qotd_name, qotd_text)
 		$cols = array();
+		$colDefaults = array();
 		if ($sql->gen("SHOW COLUMNS FROM `{$table}`")) {
 			while ($r = $sql->fetch()) {
 				if (!empty($r['Field'])) {
 					$cols[$r['Field']] = true;
+					$colDefaults[$r['Field']] = array_key_exists('Default', $r) ? $r['Default'] : null;
 				}
 			}
 		}
@@ -155,6 +157,14 @@ class e107_qotd_manager
 		if (!empty($alterParts)) {
 			$sql->gen("ALTER TABLE `{$table}` " . implode(', ', $alterParts));
 			$schemaUpgraded = true;
+		}
+
+		// CREATE TABLE IF NOT EXISTS leaves the pre-2.6.2 fallback default in place.
+		if (isset($cols['qotd_collection'])) {
+			$collectionDefault = isset($colDefaults['qotd_collection']) ? (string)$colDefaults['qotd_collection'] : '';
+			if ($collectionDefault !== 'default') {
+				$sql->gen("ALTER TABLE `{$table}` MODIFY COLUMN `qotd_collection` varchar(64) NOT NULL default 'default'");
+			}
 		}
 
 		// Preserve and migrate any legacy v2.5 DB rows (qotd_text, qotd_name)
